@@ -1,0 +1,921 @@
+```html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>المصحف والتدبر</title>
+
+  <!-- iOS / Safari Standalone Native-Like App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="المصحف والتدبر" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="format-detection" content="telephone=no" />
+
+  <!-- Generated PNG Touch Icon for iPhone Home Screen -->
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Lateef:wght@400;700&family=Markazi+Text:wght@400;600;700&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    html, body {
+      background-color: #000000;
+      color: #ffffff;
+      overscroll-behavior-y: contain;
+    }
+    .ios-header {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .ios-tabbar {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+    }
+    .ios-bottom-pad {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+    }
+    .mushaf-justify {
+      text-align: justify;
+      text-align-last: center;
+      text-justify: inter-word;
+      text-justify: kashida;
+    }
+    .rtl-text {
+      direction: rtl;
+      unicode-bidi: plaintext;
+      text-align: right;
+    }
+    /* Prevent iOS Safari zoom on input focus */
+    input, textarea, select {
+      font-size: 16px !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500/40 selection:text-white">
+  <div id="app" class="min-h-screen flex flex-col"></div>
+
+  <script>
+    // Generate crisp iPhone Home Screen PNG Icon dynamically via Canvas
+    (function generateAppleIcon() {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 180;
+        c.height = 180;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, '#059669');
+        grad.addColorStop(1, '#022C22');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+
+        ctx.strokeStyle = '#34D399';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(14, 14, 152, 152);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 72px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('م', 90, 88);
+
+        ctx.fillStyle = '#A7F3D0';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.fillText('المصحف', 90, 142);
+
+        const iconLink = document.getElementById('apple-touch-icon');
+        if (iconLink) iconLink.href = c.toDataURL('image/png');
+      } catch (e) {}
+    })();
+
+    const FATIHAH_AYAHS = [
+      { number: 1, numberInSurah: 1, text: 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ' },
+      { number: 2, numberInSurah: 2, text: 'ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ' },
+      { number: 3, numberInSurah: 3, text: 'ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ' },
+      { number: 4, numberInSurah: 4, text: 'مَٰلِكِ يَوۡمِ ٱلدِّينِ' },
+      { number: 5, numberInSurah: 5, text: 'إِيَّاكَ نَعۡبُدُ وَإِيَّاكَ نَسۡتَعِينُ' },
+      { number: 6, numberInSurah: 6, text: 'ٱهۡدِنَا ٱلصِّرَٰطَ ٱلْمُسۡتَقِيمَ' },
+      { number: 7, numberInSurah: 7, text: 'صِرَٰطَ ٱلَّذِينَ أَنۡعَمۡتَ عَلَيۡهِمۡ غَيۡرِ ٱلۡمَغۡضُوبِ عَلَيۡهِمۡ وَلَا ٱلضَّآلِّينَ' }
+    ];
+
+    const FALLBACK_SURAHS = [
+      { number: 1, name: 'سُورَةُ ٱلْفَاتِحَةِ', englishName: 'Al-Faatiha', numberOfAyahs: 7, revelationType: 'Meccan' },
+      { number: 2, name: 'سُورَةُ البَقَرَةِ', englishName: 'Al-Baqara', numberOfAyahs: 286, revelationType: 'Medinan' },
+      { number: 18, name: 'سُورَةُ الكَهۡفِ', englishName: 'Al-Kahf', numberOfAyahs: 110, revelationType: 'Meccan' },
+      { number: 36, name: 'سُورَةُ يسٓ', englishName: 'Yaseen', numberOfAyahs: 83, revelationType: 'Meccan' },
+      { number: 55, name: 'سُورَةُ الرَّحۡمَٰن', englishName: 'Ar-Rahmaan', numberOfAyahs: 78, revelationType: 'Medinan' },
+      { number: 67, name: 'سُورَةُ المُلۡكِ', englishName: 'Al-Mulk', numberOfAyahs: 30, revelationType: 'Meccan' },
+      { number: 112, name: 'سُورَةُ الإِخۡلَاصِ', englishName: 'Al-Ikhlaas', numberOfAyahs: 4, revelationType: 'Meccan' },
+      { number: 113, name: 'سُورَةُ الفَلَقِ', englishName: 'Al-Falaq', numberOfAyahs: 5, revelationType: 'Meccan' },
+      { number: 114, name: 'سُورَةُ النَّاسِ', englishName: 'An-Naas', numberOfAyahs: 6, revelationType: 'Meccan' }
+    ];
+
+    const LEGACY_COLOR_MAP = {
+      emerald: '#10B981', amber: '#F59E0B', cyan: '#06B6D4', violet: '#8B5CF6', rose: '#F43F5E', sky: '#0EA5E9'
+    };
+    const PRESET_SECTION_COLORS = ['#10B981', '#F59E0B', '#06B6D4', '#8B5CF6', '#F43F5E', '#0EA5E9'];
+
+    const DEFAULT_SECTIONS = [
+      { id: 'sec-tafsir', name: 'تفسير ومعاني', color: '#10B981' },
+      { id: 'sec-tadabbur', name: 'تدبر وخواطر', color: '#F59E0B' },
+      { id: 'sec-tajweed', name: 'تجويد وقراءات', color: '#06B6D4' },
+      { id: 'sec-mutashabihat', name: 'متشابهات وحفظ', color: '#8B5CF6' }
+    ];
+
+    const DEFAULT_THEME = { bg: '#000000', card: '#07160F', text: '#FFFFFF' };
+
+    const BUILTIN_FONTS = [
+      { id: 'scheherazade', label: 'خط شهرزاد الجديد (نسخ)', cssFamily: "'Scheherazade New', 'Traditional Arabic', serif" },
+      { id: 'lateef', label: 'خط لطيف (نسخ)', cssFamily: "'Lateef', 'Traditional Arabic', serif" },
+      { id: 'markazi', label: 'خط مركزي (نسخ حديث)', cssFamily: "'Markazi Text', serif" },
+      { id: 'amiri', label: 'خط أميري', cssFamily: "'Amiri Quran', 'Amiri', 'Traditional Arabic', serif" }
+    ];
+
+    function resolveHex(color) {
+      if (!color) return '#10B981';
+      if (LEGACY_COLOR_MAP[color]) return LEGACY_COLOR_MAP[color];
+      const c = color.trim();
+      if (/^#[0-9A-Fa-f]{6}$/.test(c)) return c.toUpperCase();
+      if (/^[0-9A-Fa-f]{6}$/.test(c)) return '#' + c.toUpperCase();
+      return '#10B981';
+    }
+    function isValidHex(val) { return /^#?[0-9A-Fa-f]{6}$/.test((val || '').trim()); }
+    function hexToRgba(hex, alpha) {
+      const s = resolveHex(hex).slice(1);
+      return `rgba(${parseInt(s.slice(0, 2), 16)}, ${parseInt(s.slice(2, 4), 16)}, ${parseInt(s.slice(4, 6), 16)}, ${alpha})`;
+    }
+    function loadStorage(key, fallback) {
+      try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
+    }
+    function saveStorage(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+    function toArabicDigits(n) { return String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]); }
+    function esc(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    const savedSurahCache = loadStorage('mushaf_surah_cache', { 1: FATIHAH_AYAHS });
+    if (!savedSurahCache[1]) savedSurahCache[1] = FATIHAH_AYAHS;
+
+    const state = {
+      view: 'mushaf',
+      surahList: loadStorage('mushaf_surah_list', FALLBACK_SURAHS),
+      selectedSurahNum: loadStorage('mushaf_last_surah', 1),
+      surahCache: savedSurahCache,
+      loadingSurah: false,
+      surahError: null,
+      surahSearch: '',
+      showSurahModal: false,
+      showSectionModal: false,
+      showSettingsModal: false,
+      showScrollTop: false,
+      fontSize: loadStorage('mushaf_font_size', 26),
+      readingMode: 'flow',
+      mushafFont: loadStorage('mushaf_font_family', 'scheherazade'),
+      customFonts: loadStorage('mushaf_custom_fonts', []),
+      themeColors: loadStorage('mushaf_theme_colors', DEFAULT_THEME),
+      sections: loadStorage('mushaf_sections', DEFAULT_SECTIONS).map(s => ({ ...s, color: resolveHex(s.color) })),
+      notes: loadStorage('mushaf_notes', []),
+      activeTarget: null,
+      editingNoteId: null,
+      noteSectionId: null,
+      newSectionColor: '#10B981',
+      nbSectionFilter: 'all',
+      nbSearch: '',
+      googleClientId: loadStorage('mushaf_google_client_id', ''),
+      googleUser: loadStorage('mushaf_google_user', null),
+      toast: null
+    };
+    state.noteSectionId = state.sections[0]?.id || DEFAULT_SECTIONS[0].id;
+
+    function showToast(msg) {
+      state.toast = msg;
+      render();
+      setTimeout(() => { state.toast = null; render(); }, 2600);
+    }
+
+    function decodeJwtPayload(token) {
+      try {
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(
+          atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+        );
+        return JSON.parse(jsonPayload);
+      } catch {
+        return null;
+      }
+    }
+
+    function handleGoogleCredentialResponse(response) {
+      const payload = decodeJwtPayload(response.credential);
+      if (!payload) return showToast('تعذر قراءة بيانات حساب Google');
+      state.googleUser = {
+        name: payload.name || 'مستخدم Google',
+        email: payload.email || '',
+        picture: payload.picture || ''
+      };
+      saveStorage('mushaf_google_user', state.googleUser);
+      showToast('مرحباً ' + state.googleUser.name);
+    }
+
+    function renderGoogleButton() {
+      const container = document.getElementById('google-signin-btn');
+      if (!container || !state.googleClientId || !window.google?.accounts?.id) return;
+      try {
+        container.innerHTML = '';
+        window.google.accounts.id.initialize({
+          client_id: state.googleClientId,
+          callback: handleGoogleCredentialResponse
+        });
+        window.google.accounts.id.renderButton(container, {
+          theme: 'filled_black',
+          size: 'large',
+          shape: 'pill',
+          text: 'signin_with',
+          locale: 'ar'
+        });
+      } catch {}
+    }
+
+    function injectCustomFonts() {
+      state.customFonts.forEach(cf => {
+        if (!cf.url) return;
+        const id = 'custom-font-' + cf.id;
+        if (document.getElementById(id)) return;
+        if (cf.isCssStylesheet) {
+          const link = document.createElement('link');
+          link.id = id; link.rel = 'stylesheet'; link.href = cf.url;
+          document.head.appendChild(link);
+        } else {
+          const style = document.createElement('style');
+          style.id = id;
+          style.textContent = `@font-face { font-family: '${cf.cssFamily}'; src: url('${cf.url}'); font-display: swap; }`;
+          document.head.appendChild(style);
+        }
+      });
+    }
+
+    function getAllFonts() {
+      return [
+        ...BUILTIN_FONTS,
+        ...state.customFonts.map(cf => ({
+          id: cf.id,
+          label: cf.name,
+          cssFamily: cf.url && !cf.isCssStylesheet ? `'${cf.cssFamily}', serif` : cf.cssFamily
+        }))
+      ];
+    }
+
+    function getActiveFontCss() {
+      const f = getAllFonts().find(x => x.id === state.mushafFont);
+      return f ? f.cssFamily : BUILTIN_FONTS[0].cssFamily;
+    }
+
+    function getSection(id) {
+      const found = state.sections.find(s => s.id === id) || state.sections[0] || DEFAULT_SECTIONS[0];
+      return { ...found, color: resolveHex(found.color) };
+    }
+
+    async function loadSurahList() {
+      try {
+        const res = await fetch('https://api.alquran.cloud/v1/surah');
+        if (!res.ok) return;
+        const json = await res.json();
+        if (Array.isArray(json?.data) && json.data.length === 114) {
+          state.surahList = json.data;
+          saveStorage('mushaf_surah_list', json.data);
+          render();
+        }
+      } catch {}
+    }
+
+    async function fetchSurah(num) {
+      if (state.surahCache[num]) { state.surahError = null; render(); return; }
+      state.loadingSurah = true; state.surahError = null; render();
+      try {
+        const res = await fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`);
+        if (!res.ok) throw new Error();
+        const json = await res.json();
+        const stripMarks = w => w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/\u0671/g, 'ا');
+        const ayahs = (json?.data?.ayahs || []).map((a, idx) => {
+          let txt = (a.text || '').trim();
+          if (idx === 0 && num !== 1 && num !== 9) {
+            const words = txt.split(/\s+/);
+            if (words.length > 4 && words.slice(0, 4).map(stripMarks).join(' ') === 'بسم الله الرحمن الرحيم') {
+              txt = words.slice(4).join(' ');
+            }
+          }
+          return { number: a.number, numberInSurah: a.numberInSurah, text: txt };
+        });
+        if (!ayahs.length) throw new Error();
+        state.surahCache[num] = ayahs;
+        saveStorage('mushaf_surah_cache', state.surahCache);
+      } catch {
+        state.surahError = 'تعذر جلب السورة حالياً. تأكد من الاتصال بالإنترنت أو أعد المحاولة.';
+      } finally {
+        state.loadingSurah = false;
+        render();
+      }
+    }
+
+    function changeSurah(num) {
+      state.selectedSurahNum = num;
+      saveStorage('mushaf_last_surah', num);
+      state.activeTarget = null;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      fetchSurah(num);
+    }
+
+    window.addEventListener('scroll', () => {
+      const next = window.scrollY > 180;
+      if (next !== state.showScrollTop) { state.showScrollTop = next; render(); }
+    }, { passive: true });
+
+    function render() {
+      injectCustomFonts();
+      const activeFontCss = getActiveFontCss();
+      document.body.style.backgroundColor = state.themeColors.bg;
+      document.body.style.color = state.themeColors.text;
+      document.body.style.fontFamily = activeFontCss;
+
+      const surahMeta = state.surahList.find(s => s.number === state.selectedSurahNum) || state.surahList[0];
+      const ayahs = state.surahCache[state.selectedSurahNum] || [];
+      const allFonts = getAllFonts();
+
+      const targetNotes = state.activeTarget
+        ? state.notes.filter(n =>
+            n.surahNumber === state.activeTarget.surahNumber &&
+            n.ayahNumber === state.activeTarget.ayahNumber &&
+            (state.activeTarget.targetType === 'word'
+              ? n.targetType === 'word' && n.wordIndex === state.activeTarget.wordIndex
+              : n.targetType === 'ayah')
+          )
+        : [];
+
+      const filteredNotebook = state.notes.filter(n => {
+        if (state.nbSectionFilter !== 'all' && n.sectionId !== state.nbSectionFilter) return false;
+        const q = state.nbSearch.trim().toLowerCase();
+        if (q) {
+          const hay = `${n.title} ${n.content} ${n.surahName} ${n.wordText || ''} ${n.ayahTextPreview}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('app').innerHTML = `
+        <!-- iOS Safe-Area Top Header -->
+        <header class="ios-header sticky top-0 z-30 border-b border-emerald-900/60 bg-black/95 backdrop-blur-md">
+          <div class="max-w-4xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-emerald-600 flex items-center justify-center font-bold text-white text-sm">م</div>
+              <span class="text-sm font-bold text-white hidden sm:inline">المصحف والتدبر</span>
+            </div>
+
+            ${state.view === 'mushaf' ? `
+              <div class="flex items-center gap-1.5">
+                <button ${state.selectedSurahNum <= 1 ? 'disabled' : ''} onclick="changeSurah(${Math.max(1, state.selectedSurahNum - 1)})" class="w-8 h-8 rounded-xl bg-[#0B2218] border border-emerald-800/70 disabled:opacity-35 text-sm text-white flex items-center justify-center">›</button>
+                <button onclick="openSurahModal()" class="px-3.5 py-1.5 rounded-xl bg-[#0B2218] border border-emerald-700/70 text-sm font-bold text-white">
+                  ${esc(surahMeta.name)} <span class="text-xs text-emerald-300">(${surahMeta.number})</span>
+                </button>
+                <button ${state.selectedSurahNum >= 114 ? 'disabled' : ''} onclick="changeSurah(${Math.min(114, state.selectedSurahNum + 1)})" class="w-8 h-8 rounded-xl bg-[#0B2218] border border-emerald-800/70 disabled:opacity-35 text-sm text-white flex items-center justify-center">‹</button>
+              </div>
+            ` : `<span class="text-sm font-bold text-white">دفتر الأقسام (${state.notes.length})</span>`}
+
+            <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-xl bg-[#0B2218] border border-emerald-700/70 text-xs text-white flex items-center gap-1.5">
+              ${state.googleUser?.picture ? `<img src="${esc(state.googleUser.picture)}" alt="" class="w-4 h-4 rounded-full" />` : ''}
+              <span>${state.googleUser ? esc(state.googleUser.name.split(' ')[0]) : 'الإعدادات'}</span>
+            </button>
+          </div>
+        </header>
+
+        ${state.showScrollTop ? `
+          <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="fixed bottom-24 right-4 z-30 px-3.5 py-2.5 rounded-full bg-emerald-600 text-white font-bold text-xs shadow-2xl border border-emerald-400/50">
+            ↑ الأعلى
+          </button>
+        ` : ''}
+
+        ${state.toast ? `
+          <div class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-[#0B2218] border border-emerald-500/70 text-white px-4 py-2.5 rounded-full shadow-2xl text-xs font-bold">
+            ${esc(state.toast)}
+          </div>
+        ` : ''}
+
+        <!-- Main Content -->
+        <div class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-5 pt-4 ios-bottom-pad">
+          ${state.view === 'mushaf' ? `
+            <div class="space-y-3.5">
+              <!-- Quick Controls -->
+              <div class="rounded-2xl bg-[#0B2218] border border-emerald-800/70 p-2.5 flex flex-wrap items-center justify-between gap-2 text-white">
+                <select onchange="setMushafFont(this.value)" class="rounded-xl bg-black/50 border border-emerald-800/70 px-2.5 py-1.5 text-xs text-white">
+                  ${allFonts.map(f => `<option value="${esc(f.id)}" ${f.id === state.mushafFont ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
+                </select>
+                <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-1 bg-black/50 border border-emerald-800/70 rounded-xl px-2 py-1">
+                    <button onclick="setFontSize(${Math.max(20, state.fontSize - 2)})" class="px-2 text-white font-bold">-</button>
+                    <span class="text-xs text-white px-1">${state.fontSize}</span>
+                    <button onclick="setFontSize(${Math.min(44, state.fontSize + 2)})" class="px-2 text-white font-bold">+</button>
+                  </div>
+                  <div class="flex bg-black/50 border border-emerald-800/70 rounded-xl p-0.5 text-xs">
+                    <button onclick="setReadingMode('flow')" class="px-2.5 py-1 rounded-lg ${state.readingMode === 'flow' ? 'bg-emerald-600 text-white' : 'text-white/70'}">متصل</button>
+                    <button onclick="setReadingMode('cards')" class="px-2.5 py-1 rounded-lg ${state.readingMode === 'cards' ? 'bg-emerald-600 text-white' : 'text-white/70'}">آيات</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Mushaf Card -->
+              <div style="background-color:${esc(state.themeColors.card)};color:${esc(state.themeColors.text)}" class="rounded-3xl border border-emerald-800/70 p-4 sm:p-7 shadow-2xl min-h-[420px]">
+                <div class="text-center pb-4 mb-5 border-b border-emerald-800/60">
+                  <div class="inline-block px-7 py-1.5 rounded-2xl bg-[#0C261B] border border-emerald-600/50">
+                    <h2 class="text-xl font-bold text-white">${esc(surahMeta.name)}</h2>
+                  </div>
+                  ${state.selectedSurahNum !== 1 && state.selectedSurahNum !== 9 ? `
+                    <div class="mt-3 flex items-center justify-center gap-3">
+                      <span class="h-px w-8 bg-emerald-700/60"></span>
+                      <span class="text-base text-emerald-400">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</span>
+                      <span class="h-px w-8 bg-emerald-700/60"></span>
+                    </div>
+                  ` : ''}
+                </div>
+
+                ${state.loadingSurah ? `<div class="py-16 text-center text-sm opacity-80">جاري تحميل السورة...</div>`
+                : state.surahError ? `<div class="py-14 text-center space-y-3"><p class="text-sm text-rose-300">${esc(state.surahError)}</p><button onclick="fetchSurah(${state.selectedSurahNum})" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs font-bold text-white">إعادة المحاولة</button></div>`
+                : state.readingMode === 'flow' ? `
+                  <div style="font-size:${state.fontSize}px;line-height:2.25;color:${esc(state.themeColors.text)}" class="max-w-2xl mx-auto mushaf-justify select-text">
+                    ${ayahs.map(ayah => {
+                      const words = ayah.text.split(/\s+/).filter(Boolean);
+                      const aNotes = state.notes.filter(n => n.surahNumber === state.selectedSurahNum && n.ayahNumber === ayah.numberInSurah && n.targetType === 'ayah');
+                      return words.map((w, wIdx) => {
+                        const wNotes = state.notes.filter(n => n.surahNumber === state.selectedSurahNum && n.ayahNumber === ayah.numberInSurah && n.targetType === 'word' && n.wordIndex === wIdx);
+                        const sec = wNotes.length ? getSection(wNotes[0].sectionId) : null;
+                        const bgStyle = sec ? `background-color:${hexToRgba(sec.color, 0.24)};border-radius:6px;` : '';
+                        return `<span onclick="selectWord(${ayah.numberInSurah}, ${wIdx})" style="${bgStyle}" class="inline cursor-pointer rounded-md px-1">${esc(w)}${wNotes.length ? `<sup class="text-[10px] font-sans font-bold mr-0.5" style="color:${esc(sec.color)}">${wNotes.length}</sup>` : ''}</span> `;
+                      }).join('') +
+                      `<button onclick="selectAyah(${ayah.numberInSurah})" class="inline-flex items-center justify-center mx-1 px-2 py-0.5 rounded-full text-sm align-middle ${aNotes.length ? 'bg-emerald-600/40 text-white border border-emerald-400/60' : 'bg-[#0C261B] text-white border border-emerald-700/60'}">﴿${toArabicDigits(ayah.numberInSurah)}﴾${aNotes.length ? `<span class="mr-1 text-[10px]">•${aNotes.length}</span>` : ''}</button> `;
+                    }).join('')}
+                  </div>
+                ` : `
+                  <div class="space-y-3">
+                    ${ayahs.map(ayah => {
+                      const words = ayah.text.split(/\s+/).filter(Boolean);
+                      const aNotes = state.notes.filter(n => n.surahNumber === state.selectedSurahNum && n.ayahNumber === ayah.numberInSurah && n.targetType === 'ayah');
+                      return `
+                        <div class="rounded-2xl bg-black/15 border border-emerald-800/60 p-3.5 space-y-2.5">
+                          <div class="flex items-center justify-between">
+                            <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-600/30">الآية ${toArabicDigits(ayah.numberInSurah)}</span>
+                            <button onclick="selectAyah(${ayah.numberInSurah})" class="text-xs px-3 py-1 rounded-lg bg-emerald-600 text-white">ملاحظات (${aNotes.length})</button>
+                          </div>
+                          <div style="font-size:${state.fontSize}px;line-height:2.1;color:${esc(state.themeColors.text)}" class="text-center">
+                            ${words.map((w, wIdx) => {
+                              const wNotes = state.notes.filter(n => n.surahNumber === state.selectedSurahNum && n.ayahNumber === ayah.numberInSurah && n.targetType === 'word' && n.wordIndex === wIdx);
+                              const sec = wNotes.length ? getSection(wNotes[0].sectionId) : null;
+                              const bgStyle = sec ? `background-color:${hexToRgba(sec.color, 0.24)};border-radius:6px;` : '';
+                              return `<span onclick="selectWord(${ayah.numberInSurah}, ${wIdx})" style="${bgStyle}" class="inline-block cursor-pointer rounded-md px-1 mx-0.5">${esc(w)}${wNotes.length ? `<sup class="text-[10px] font-sans mr-0.5" style="color:${esc(sec.color)}">${wNotes.length}</sup>` : ''}</span>`;
+                            }).join('')}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
+              </div>
+            </div>
+          ` : `
+            <div class="space-y-4 text-white">
+              <div class="rounded-2xl bg-[#0B2218] border border-emerald-800/70 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <button onclick="openSectionModal()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs">+ إدارة الأقسام</button>
+                  <button onclick="exportNotes()" class="px-3 py-2 rounded-xl bg-black/50 border border-emerald-700/70 text-white text-xs">تصدير نصي</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="setNbSection('all')" class="px-3 py-1 rounded-xl text-xs border ${state.nbSectionFilter === 'all' ? 'bg-emerald-600 text-white border-emerald-400' : 'bg-black/40 text-white border-emerald-800/70'}">الكل (${state.notes.length})</button>
+                  ${state.sections.map(s => {
+                    const cnt = state.notes.filter(n => n.sectionId === s.id).length;
+                    const act = state.nbSectionFilter === s.id;
+                    return `<button onclick="setNbSection('${esc(s.id)}')" style="${act ? `background-color:${hexToRgba(s.color,0.25)};border-color:${esc(s.color)}` : ''}" class="px-3 py-1 rounded-xl text-xs border flex items-center gap-1.5 ${act ? 'text-white font-bold' : 'bg-black/40 text-white border-emerald-800/70'}"><span class="w-2 h-2 rounded-full" style="background-color:${esc(s.color)}"></span>${esc(s.name)} (${cnt})</button>`;
+                  }).join('')}
+                </div>
+                <input dir="rtl" type="text" value="${esc(state.nbSearch)}" oninput="setNbSearch(this.value)" placeholder="ابحث داخل ملاحظاتك..." class="rtl-text w-full rounded-xl bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-white" />
+              </div>
+
+              <div class="space-y-3">
+                ${filteredNotebook.length === 0 ? `<div class="text-center py-12 bg-[#0B2218] rounded-2xl border border-emerald-800/70 text-white/70">لا توجد ملاحظات بعد</div>` :
+                  filteredNotebook.map(n => {
+                    const sec = getSection(n.sectionId);
+                    return `
+                      <div style="border-color:${hexToRgba(sec.color,0.55)}" class="rounded-2xl bg-[#0B2218] border p-4 space-y-2.5">
+                        <div class="flex items-center justify-between text-xs">
+                          <span style="background-color:${hexToRgba(sec.color,0.2)};border-color:${hexToRgba(sec.color,0.55)}" class="px-2.5 py-0.5 rounded-full border text-white flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full" style="background-color:${esc(sec.color)}"></span>${esc(sec.name)}
+                          </span>
+                          <span class="text-white/75">${esc(n.surahName)} • آية ${toArabicDigits(n.ayahNumber)}</span>
+                        </div>
+                        <div class="rounded-xl bg-[#07160F] border border-emerald-800/70 px-3 py-2">
+                          <p class="text-sm font-bold text-white">${n.targetType === 'word' ? 'كلمة: ' + esc(n.wordText) : esc(n.ayahTextPreview)}</p>
+                        </div>
+                        ${n.title ? `<h4 class="rtl-text text-sm font-bold text-white">${esc(n.title)}</h4>` : ''}
+                        <p class="rtl-text text-sm text-white/90 whitespace-pre-line">${esc(n.content)}</p>
+                        <div class="pt-2 border-t border-emerald-800/70 flex items-center justify-between text-xs">
+                          <select onchange="moveNoteSection('${esc(n.id)}', this.value)" class="rounded-lg bg-[#07160F] border border-emerald-700/70 px-2 py-1 text-xs text-white">
+                            ${state.sections.map(s => `<option value="${esc(s.id)}" ${s.id === n.sectionId ? 'selected' : ''}>نقل: ${esc(s.name)}</option>`).join('')}
+                          </select>
+                          <button onclick="deleteNote('${esc(n.id)}')" class="text-rose-400">حذف</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+              </div>
+            </div>
+          `}
+        </div>
+
+        <!-- iOS Bottom Tab Bar -->
+        <nav class="ios-tabbar fixed bottom-0 inset-x-0 z-30 border-t border-emerald-900/70 bg-black/95 backdrop-blur-lg">
+          <div class="max-w-lg mx-auto grid grid-cols-4 h-14">
+            <button onclick="setView('mushaf')" class="flex flex-col items-center justify-center gap-0.5 text-[11px] ${state.view === 'mushaf' ? 'text-emerald-400 font-bold' : 'text-white/65'}">
+              <span>📖</span><span>المصحف</span>
+            </button>
+            <button onclick="setView('notebook')" class="flex flex-col items-center justify-center gap-0.5 text-[11px] ${state.view === 'notebook' ? 'text-emerald-400 font-bold' : 'text-white/65'}">
+              <span>🗂️</span><span>الملاحظات (${state.notes.length})</span>
+            </button>
+            <button onclick="openSectionModal()" class="flex flex-col items-center justify-center gap-0.5 text-[11px] text-white/70">
+              <span>🏷️</span><span>الأقسام</span>
+            </button>
+            <button onclick="openSettingsModal()" class="flex flex-col items-center justify-center gap-0.5 text-[11px] text-white/70">
+              <span>⚙️</span><span>الإعدادات</span>
+            </button>
+          </div>
+        </nav>
+
+        <!-- iOS Bottom Sheet for Word/Ayah Notes -->
+        ${state.activeTarget ? `
+          <div class="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4 text-white">
+            <div class="w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-[#0B2218] border-t sm:border border-emerald-700/70 p-5 space-y-4 max-h-[85vh] overflow-y-auto shadow-2xl">
+              <div class="w-10 h-1 bg-emerald-700/60 rounded-full mx-auto sm:hidden"></div>
+              <div class="flex items-start justify-between gap-2 pb-3 border-b border-emerald-800/70">
+                <div>
+                  <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">${state.activeTarget.targetType === 'word' ? 'ملاحظات على كلمة' : 'ملاحظات على الآية'}</span>
+                  <span class="text-xs text-white/80 mr-2">${esc(state.activeTarget.surahName)} • آية ${toArabicDigits(state.activeTarget.ayahNumber)}</span>
+                  <h3 class="text-xl font-bold text-white mt-2">${state.activeTarget.targetType === 'word' ? esc(state.activeTarget.wordText) : esc(state.activeTarget.ayahText)}</h3>
+                </div>
+                <button onclick="closeTarget()" class="p-2 rounded-lg bg-black/40 text-white">✕</button>
+              </div>
+
+              <form onsubmit="saveNote(event)" class="space-y-3 bg-black/40 border border-emerald-800/70 rounded-xl p-4">
+                <select dir="rtl" id="noteSecInput" class="w-full rounded-lg bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-white">
+                  ${state.sections.map(s => `<option value="${esc(s.id)}" ${s.id === state.noteSectionId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+                </select>
+                <input dir="rtl" id="noteTitleInput" type="text" placeholder="عنوان مختصر (اختياري)..." class="rtl-text w-full rounded-lg bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-white" />
+                <textarea dir="rtl" id="noteContentInput" required rows="3" placeholder="اكتب فائدتك أو تدبرك هنا..." class="rtl-text w-full rounded-lg bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-white"></textarea>
+                <div class="flex gap-2">
+                  <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">${state.editingNoteId ? 'حفظ التعديل' : 'إضافة الملاحظة'}</button>
+                  ${state.editingNoteId ? `<button type="button" onclick="cancelEditNote()" class="px-4 py-2.5 rounded-xl bg-black/50 text-sm">إلغاء</button>` : ''}
+                </div>
+              </form>
+
+              <div class="space-y-2.5">
+                <p class="text-xs text-white/80">الملاحظات المحفوظة (${targetNotes.length})</p>
+                ${targetNotes.length === 0 ? `<p class="text-xs text-white/60 text-center py-4">لا توجد ملاحظات مسجلة هنا بعد.</p>` :
+                  targetNotes.map(n => {
+                    const sec = getSection(n.sectionId);
+                    return `
+                      <div class="rounded-xl bg-[#07160F] border border-emerald-800/70 p-3.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                          <span style="background-color:${hexToRgba(sec.color,0.18)};border-color:${hexToRgba(sec.color,0.55)}" class="text-xs px-2.5 py-0.5 rounded-full border text-white flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full" style="background-color:${esc(sec.color)}"></span>${esc(sec.name)}
+                          </span>
+                          <div class="flex gap-3 text-xs">
+                            <button onclick="startEditNote('${esc(n.id)}')" class="text-emerald-300">تعديل</button>
+                            <button onclick="deleteNote('${esc(n.id)}')" class="text-rose-400">حذف</button>
+                          </div>
+                        </div>
+                        ${n.title ? `<p class="rtl-text text-xs font-bold text-white">${esc(n.title)}</p>` : ''}
+                        <p class="rtl-text text-sm text-white/90 whitespace-pre-line">${esc(n.content)}</p>
+                      </div>
+                    `;
+                  }).join('')}
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Surah Modal -->
+        ${state.showSurahModal ? `
+          <div class="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 text-white">
+            <div class="w-full max-w-xl rounded-t-3xl sm:rounded-2xl bg-[#0B2218] border border-emerald-700/70 p-5 space-y-3 max-h-[85vh] flex flex-col">
+              <div class="flex justify-between items-center"><h3 class="text-base font-bold">فهرس السور</h3><button onclick="closeSurahModal()" class="p-1">✕</button></div>
+              <input dir="rtl" type="text" value="${esc(state.surahSearch)}" oninput="setSurahSearch(this.value)" placeholder="ابحث باسم السورة أو رقمها..." class="rtl-text w-full rounded-xl bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-white" />
+              <div class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${state.surahList.filter(s => !state.surahSearch.trim() || s.name.includes(state.surahSearch.trim()) || String(s.number) === state.surahSearch.trim()).map(s => `
+                  <button onclick="selectSurah(${s.number})" class="p-3 rounded-xl border text-right flex items-center gap-3 ${s.number === state.selectedSurahNum ? 'bg-emerald-600 border-emerald-400' : 'bg-[#07160F] border-emerald-800/70'}">
+                    <span class="w-8 h-8 rounded-lg bg-black/40 text-xs font-bold flex items-center justify-center">${s.number}</span>
+                    <div><p class="text-sm font-bold">${esc(s.name)}</p><p class="text-[11px] text-white/75">${s.numberOfAyahs} آية</p></div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Sections Modal -->
+        ${state.showSectionModal ? `
+          <div class="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 text-white">
+            <div class="w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-[#0B2218] border border-emerald-700/70 p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+              <div class="flex justify-between items-center"><h3 class="text-base font-bold">إدارة الأقسام وألوانها (Hex)</h3><button onclick="closeSectionModal()">✕</button></div>
+              <form onsubmit="saveSection(event)" class="space-y-3 bg-black/40 p-4 rounded-xl border border-emerald-800/70">
+                <input dir="rtl" id="secNameInput" type="text" required placeholder="اسم القسم الجديد..." class="rtl-text w-full rounded-lg bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-white" />
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    ${PRESET_SECTION_COLORS.map(hex => `<button type="button" onclick="setNewSecColor('${hex}')" style="background-color:${hex}" class="w-6 h-6 rounded-full ${state.newSectionColor.toUpperCase() === hex ? 'ring-2 ring-white' : 'opacity-65'}"></button>`).join('')}
+                    <input type="color" value="${esc(resolveHex(state.newSectionColor))}" onchange="setNewSecColor(this.value.toUpperCase())" class="w-7 h-7 bg-transparent border-0" />
+                    <input type="text" dir="ltr" value="${esc(state.newSectionColor)}" oninput="onSecHexInput(this.value)" class="w-24 rounded-lg bg-[#07160F] border border-emerald-700/70 px-2 py-1 text-xs font-mono text-white text-center" />
+                  </div>
+                  <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">إنشاء القسم</button>
+                </div>
+              </form>
+              <div class="space-y-2">
+                ${state.sections.map(s => `
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-[#07160F] border border-emerald-800/70">
+                    <div class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full" style="background-color:${esc(s.color)}"></span><span class="text-sm">${esc(s.name)}</span></div>
+                    <button onclick="deleteSection('${esc(s.id)}')" class="text-xs text-rose-400">حذف</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Settings Modal -->
+        ${state.showSettingsModal ? `
+          <div class="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4 text-white">
+            <div class="w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-[#0B2218] border border-emerald-700/70 p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+              <div class="flex justify-between items-center border-b border-emerald-800/70 pb-2">
+                <h3 class="text-base font-bold">الإعدادات والمظهر والخطوط</h3>
+                <button onclick="closeSettingsModal()">✕</button>
+              </div>
+              <div class="space-y-3 bg-black/40 p-4 rounded-xl border border-emerald-800/70">
+                <div class="flex justify-between items-center">
+                  <h4 class="text-xs font-bold text-emerald-300">ألوان الخلفية والنص (Hex)</h4>
+                  <button onclick="resetTheme()" class="text-xs text-emerald-300">افتراضي</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  ${[
+                    { key: 'bg', label: 'الخلفية' },
+                    { key: 'card', label: 'المصحف' },
+                    { key: 'text', label: 'النص' }
+                  ].map(item => `
+                    <div class="bg-[#07160F] border border-emerald-800/70 rounded-xl p-2 space-y-1.5">
+                      <div class="flex items-center justify-between text-xs">
+                        <span>${item.label}</span>
+                        <input type="color" value="${esc(state.themeColors[item.key])}" onchange="setThemeColor('${item.key}', this.value.toUpperCase())" />
+                      </div>
+                      <input type="text" dir="ltr" value="${esc(state.themeColors[item.key])}" oninput="onThemeHexInput('${item.key}', this.value)" class="w-full rounded bg-black/50 border border-emerald-700/70 px-1 py-1 text-xs font-mono text-white text-center" />
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="applyPreset('#000000','#07160F','#FFFFFF')" class="px-3 py-1.5 rounded-lg bg-[#07160F] border border-emerald-800/70 text-xs">أسود وأخضر</button>
+                  <button onclick="applyPreset('#C9C7B9','#DFDED3','#1A1A1A')" class="px-3 py-1.5 rounded-lg bg-[#07160F] border border-emerald-800/70 text-xs">ورق المصحف</button>
+                </div>
+              </div>
+              <div class="space-y-3 bg-black/40 p-4 rounded-xl border border-emerald-800/70">
+                <h4 class="text-xs font-bold text-emerald-300">حساب Google والنسخ الاحتياطي</h4>
+                ${state.googleUser ? `
+                  <div class="flex items-center justify-between bg-[#07160F] border border-emerald-700/70 rounded-xl p-3">
+                    <div class="flex items-center gap-2.5">
+                      ${state.googleUser.picture ? `<img src="${esc(state.googleUser.picture)}" alt="" class="w-9 h-9 rounded-full" />` : ''}
+                      <div>
+                        <p class="text-xs font-bold text-white">${esc(state.googleUser.name)}</p>
+                        <p class="text-[11px] text-white/70">${esc(state.googleUser.email)}</p>
+                      </div>
+                    </div>
+                    <button onclick="signOutGoogle()" class="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 text-xs">تسجيل خروج</button>
+                  </div>
+                ` : `
+                  <div class="space-y-2">
+                    <input type="text" dir="ltr" value="${esc(state.googleClientId)}" onchange="saveGoogleClientId(this.value)" placeholder="ألصق Google OAuth Client ID هنا..." class="w-full rounded-lg bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-xs text-white font-mono" />
+                    ${state.googleClientId ? `<div id="google-signin-btn" class="flex justify-center pt-1"></div>` : `<p class="text-[11px] text-white/70">لتفعيل زر تسجيل الدخول بـ Google: أنشئ Client ID مجاني من Google Cloud Console وأضف رابط موقعك ضمن Authorized JavaScript Origins ثم ألصقه أعلاه.</p>`}
+                  </div>
+                `}
+              </div>
+
+              <div class="space-y-3 bg-black/40 p-4 rounded-xl border border-emerald-800/70">
+                <h4 class="text-xs font-bold text-emerald-300">إضافة خط مخصص</h4>
+                <form onsubmit="addCustomFont(event)" class="space-y-2">
+                  <input dir="rtl" id="cfNameInput" type="text" required placeholder="اسم الخط..." class="rtl-text w-full rounded-lg bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-white" />
+                  <input id="cfUrlInput" type="url" dir="ltr" placeholder="رابط الخط (اختياري)..." class="w-full rounded-lg bg-[#07160F] border border-emerald-700/70 px-3 py-2 text-white" />
+                  <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">+ إضافة الخط</button>
+                    <label class="px-4 py-2 rounded-lg bg-[#07160F] border border-emerald-700/70 text-xs cursor-pointer">
+                      رفع ملف (.ttf / .woff2)
+                      <input type="file" accept=".ttf,.otf,.woff,.woff2" onchange="uploadFontFile(event)" class="hidden" />
+                    </label>
+                  </div>
+                </form>
+                ${state.customFonts.map(cf => `
+                  <div class="flex justify-between items-center p-2 rounded-lg bg-[#07160F] text-xs">
+                    <button onclick="setMushafFont('${esc(cf.id)}')" class="${state.mushafFont === cf.id ? 'text-emerald-300 font-bold' : ''}">${esc(cf.name)}</button>
+                    <button onclick="deleteCustomFont('${esc(cf.id)}')" class="text-rose-400">حذف</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        ` : ''}
+      `;
+      if (state.showSettingsModal && state.googleClientId && !state.googleUser) setTimeout(renderGoogleButton, 50);
+    }
+
+    window.setView = v => { state.view = v; window.scrollTo({ top: 0 }); render(); };
+    window.openSurahModal = () => { state.showSurahModal = true; render(); };
+    window.closeSurahModal = () => { state.showSurahModal = false; render(); };
+    window.setSurahSearch = v => { state.surahSearch = v; render(); };
+    window.selectSurah = n => { state.showSurahModal = false; changeSurah(n); };
+    window.setFontSize = s => { state.fontSize = s; saveStorage('mushaf_font_size', s); render(); };
+    window.setReadingMode = m => { state.readingMode = m; render(); };
+    window.setMushafFont = f => { state.mushafFont = f; saveStorage('mushaf_font_family', f); render(); };
+    window.openSectionModal = () => { state.showSectionModal = true; render(); };
+    window.closeSectionModal = () => { state.showSectionModal = false; render(); };
+    window.openSettingsModal = () => { state.showSettingsModal = true; render(); };
+    window.closeSettingsModal = () => { state.showSettingsModal = false; render(); };
+    window.setThemeColor = (k, v) => { state.themeColors[k] = v; saveStorage('mushaf_theme_colors', state.themeColors); render(); };
+    window.onThemeHexInput = (k, v) => { if (isValidHex(v)) { state.themeColors[k] = resolveHex(v); saveStorage('mushaf_theme_colors', state.themeColors); render(); } };
+    window.applyPreset = (bg, card, text) => { state.themeColors = { bg, card, text }; saveStorage('mushaf_theme_colors', state.themeColors); render(); };
+    window.resetTheme = () => { state.themeColors = { ...DEFAULT_THEME }; saveStorage('mushaf_theme_colors', state.themeColors); render(); };
+    window.setNewSecColor = c => { state.newSectionColor = resolveHex(c); render(); };
+    window.onSecHexInput = v => { if (isValidHex(v)) { state.newSectionColor = resolveHex(v); render(); } };
+    window.setNbSection = id => { state.nbSectionFilter = id; render(); };
+    window.setNbSearch = v => { state.nbSearch = v; render(); };
+
+    window.selectWord = (ayahNum, wordIdx) => {
+      const surahMeta = state.surahList.find(s => s.number === state.selectedSurahNum) || state.surahList[0];
+      const ayah = (state.surahCache[state.selectedSurahNum] || []).find(a => a.numberInSurah === ayahNum);
+      if (!ayah) return;
+      const words = ayah.text.split(/\s+/).filter(Boolean);
+      state.activeTarget = {
+        surahNumber: state.selectedSurahNum, surahName: surahMeta.name,
+        ayahNumber: ayahNum, targetType: 'word', wordIndex: wordIdx, wordText: words[wordIdx], ayahText: ayah.text
+      };
+      state.editingNoteId = null;
+      render();
+    };
+
+    window.selectAyah = ayahNum => {
+      const surahMeta = state.surahList.find(s => s.number === state.selectedSurahNum) || state.surahList[0];
+      const ayah = (state.surahCache[state.selectedSurahNum] || []).find(a => a.numberInSurah === ayahNum);
+      if (!ayah) return;
+      state.activeTarget = {
+        surahNumber: state.selectedSurahNum, surahName: surahMeta.name,
+        ayahNumber: ayahNum, targetType: 'ayah', ayahText: ayah.text
+      };
+      state.editingNoteId = null;
+      render();
+    };
+
+    window.closeTarget = () => { state.activeTarget = null; state.editingNoteId = null; render(); };
+
+    window.saveNote = e => {
+      e.preventDefault();
+      const secId = document.getElementById('noteSecInput').value;
+      const title = document.getElementById('noteTitleInput').value.trim();
+      const content = document.getElementById('noteContentInput').value.trim();
+      if (!state.activeTarget || !content) return;
+      state.noteSectionId = secId;
+      const now = new Date().toISOString();
+      if (state.editingNoteId) {
+        state.notes = state.notes.map(n => n.id === state.editingNoteId ? { ...n, title, content, sectionId: secId, updatedAt: now } : n);
+        state.editingNoteId = null;
+        showToast('تم تحديث الملاحظة');
+      } else {
+        state.notes.unshift({
+          id: 'note-' + Date.now(), surahNumber: state.activeTarget.surahNumber, surahName: state.activeTarget.surahName,
+          ayahNumber: state.activeTarget.ayahNumber, targetType: state.activeTarget.targetType,
+          wordIndex: state.activeTarget.wordIndex, wordText: state.activeTarget.wordText,
+          ayahTextPreview: state.activeTarget.ayahText, sectionId: secId, title, content, createdAt: now, updatedAt: now
+        });
+        showToast('تمت إضافة الملاحظة');
+      }
+      saveStorage('mushaf_notes', state.notes);
+      render();
+    };
+
+    window.startEditNote = id => {
+      const n = state.notes.find(x => x.id === id);
+      if (!n) return;
+      state.editingNoteId = id;
+      state.noteSectionId = n.sectionId;
+      render();
+      document.getElementById('noteTitleInput').value = n.title || '';
+      document.getElementById('noteContentInput').value = n.content || '';
+    };
+
+    window.cancelEditNote = () => { state.editingNoteId = null; render(); };
+
+    window.deleteNote = id => {
+      state.notes = state.notes.filter(n => n.id !== id);
+      saveStorage('mushaf_notes', state.notes);
+      showToast('تم حذف الملاحظة');
+    };
+
+    window.moveNoteSection = (noteId, secId) => {
+      state.notes = state.notes.map(n => n.id === noteId ? { ...n, sectionId: secId } : n);
+      saveStorage('mushaf_notes', state.notes);
+      showToast('تم نقل الملاحظة');
+    };
+
+    window.saveSection = e => {
+      e.preventDefault();
+      const name = document.getElementById('secNameInput').value.trim();
+      if (!name) return;
+      const created = { id: 'sec-' + Date.now(), name, color: resolveHex(state.newSectionColor) };
+      state.sections.push(created);
+      state.noteSectionId = created.id;
+      saveStorage('mushaf_sections', state.sections);
+      showToast('تم إنشاء القسم');
+    };
+
+    window.deleteSection = id => {
+      if (state.sections.length <= 1) return showToast('يجب بقاء قسم واحد على الأقل');
+      const fallback = state.sections.find(s => s.id !== id).id;
+      state.notes = state.notes.map(n => n.sectionId === id ? { ...n, sectionId: fallback } : n);
+      state.sections = state.sections.filter(s => s.id !== id);
+      saveStorage('mushaf_sections', state.sections);
+      saveStorage('mushaf_notes', state.notes);
+      showToast('تم حذف القسم');
+    };
+
+    window.addCustomFont = e => {
+      e.preventDefault();
+      const name = document.getElementById('cfNameInput').value.trim();
+      const url = document.getElementById('cfUrlInput').value.trim();
+      if (!name) return;
+      const id = 'cf-' + Date.now();
+      const isCss = url.includes('fonts.googleapis.com') || url.endsWith('.css');
+      state.customFonts.push({ id, name, cssFamily: isCss || !url ? `'${name}', serif` : `CustomFont_${id}`, url: url || undefined, isCssStylesheet: isCss });
+      state.mushafFont = id;
+      saveStorage('mushaf_custom_fonts', state.customFonts);
+      saveStorage('mushaf_font_family', id);
+      showToast('تمت إضافة الخط');
+    };
+
+    window.uploadFontFile = e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const cleanName = file.name.replace(/\.(ttf|otf|woff2?)$/i, '');
+        const id = 'cf-' + Date.now();
+        state.customFonts.push({ id, name: cleanName, cssFamily: `CustomFont_${id}`, url: reader.result, isCssStylesheet: false });
+        state.mushafFont = id;
+        saveStorage('mushaf_custom_fonts', state.customFonts);
+        saveStorage('mushaf_font_family', id);
+        showToast('تم رفع وتفعيل الخط');
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.deleteCustomFont = id => {
+      state.customFonts = state.customFonts.filter(f => f.id !== id);
+      if (state.mushafFont === id) state.mushafFont = 'scheherazade';
+      saveStorage('mushaf_custom_fonts', state.customFonts);
+      saveStorage('mushaf_font_family', state.mushafFont);
+      showToast('تم حذف الخط');
+    };
+
+    window.exportNotes = () => {
+      if (!state.notes.length) return showToast('لا توجد ملاحظات للتصدير');
+      const txt = state.notes.map(n => `[${getSection(n.sectionId).name}] ${n.surahName} - آية ${n.ayahNumber}\n${n.title ? n.title + '\n' : ''}${n.content}`).join('\n\n---\n\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+      a.download = 'mushaf_notes.txt';
+      a.click();
+    };
+
+    window.saveGoogleClientId = val => {
+      state.googleClientId = val.trim();
+      saveStorage('mushaf_google_client_id', state.googleClientId);
+      render();
+      showToast('تم حفظ Google Client ID');
+    };
+
+    window.signOutGoogle = () => {
+      try { window.google?.accounts?.id?.disableAutoSelect(); } catch {}
+      state.googleUser = null;
+      saveStorage('mushaf_google_user', null);
+      render();
+      showToast('تم تسجيل الخروج');
+    };
+
+    loadSurahList();
+    if (!state.surahCache[state.selectedSurahNum]) fetchSurah(state.selectedSurahNum);
+    render();
+  </script>
+</body>
+</html>
+```
+```
